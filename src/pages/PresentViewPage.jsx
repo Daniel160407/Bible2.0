@@ -110,6 +110,11 @@ const PresentViewPage = () => {
         return;
       }
 
+      if (style.autoFit === false) {
+        content.style.fontSize = `${Math.max(style.fontSize || DEFAULT_PROJECTOR_STYLE.fontSize, 1)}vh`;
+        if (content.scrollHeight <= available && content.scrollWidth <= availableWidth) return;
+      }
+
       let low = MIN_FONT_SIZE;
       if (!fits(low)) {
         content.style.fontSize = `${low}px`;
@@ -137,7 +142,7 @@ const PresentViewPage = () => {
     observer.observe(container);
     document.fonts?.ready.then(fit).catch(() => {});
     return () => observer.disconnect();
-  }, [style.font, style.strokeWidth, versesByLanguage, visible]);
+  }, [style.font, style.strokeWidth, style.autoFit, style.fontSize, versesByLanguage, visible]);
 
   const textStyle = {
     fontSize: 'inherit',

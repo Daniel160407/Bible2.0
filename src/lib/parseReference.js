@@ -12,8 +12,7 @@ export const parseReference = (text) => {
   };
 };
 
-export const findBook = (books, query) => {
+export const findBook = (bookList, query) => {
   const lowered = query.toLowerCase();
-  const index = books.findIndex((book) => book.toLowerCase().startsWith(lowered));
-  return index === -1 ? null : { name: books[index], bookIndex: index + 1 };
+  return bookList.find((book) => book.name.toLowerCase().startsWith(lowered)) ?? null;
 };

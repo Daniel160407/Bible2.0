@@ -16,8 +16,7 @@ export const fetchBible = async ({
   return data;
 };
 
-export const getChapterCount = (data) => data?.tavi?.[0]?.cc ?? 0;
-export const getVerseCount = (data) => data?.muxli?.[0]?.cc ?? 0;
+export const getVerseCount = (data) => data?.bibleData?.length ?? 0;
 
 export const getSearchTotal = (data) => parseInt(data?.pagecount?.[0]?.cc ?? 0, 10);
 

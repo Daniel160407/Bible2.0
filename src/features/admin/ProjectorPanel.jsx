@@ -10,16 +10,18 @@ import {
 import {
   DEFAULT_PROJECTOR_STYLE,
   PROJECTOR_LANGUAGES,
-  mapBookIndexForLanguage,
+  bookNameForLanguage,
 } from '../../lib/constants';
+import { fromCanonicalReference, toCanonicalReference } from '../../lib/psalms';
+import { usePersistentState } from '../../hooks/usePersistentState';
 import ProjectorControls from './ProjectorControls';
 import BackgroundPicker from './BackgroundPicker';
 
 const ProjectorPanel = ({ display, separatedVerse, showHandlerRef }) => {
   const channelRef = useRef(null);
-  const [style, setStyle] = useState(DEFAULT_PROJECTOR_STYLE);
-  const [enabledLanguages, setEnabledLanguages] = useState({});
-  const [versions, setVersions] = useState(() =>
+  const [style, setStyle] = usePersistentState('projector.style', DEFAULT_PROJECTOR_STYLE);
+  const [enabledLanguages, setEnabledLanguages] = usePersistentState('projector.languages', {});
+  const [versions, setVersions] = usePersistentState('projector.versions', () =>
     Object.fromEntries(PROJECTOR_LANGUAGES.map(({ key, defaultVersion }) => [key, defaultVersion])),
   );
   const [errorKey, setErrorKey] = useState(null);
@@ -56,7 +58,7 @@ const ProjectorPanel = ({ display, separatedVerse, showHandlerRef }) => {
       channelRef.current = null;
       channel.close();
     };
-  }, []);
+  }, [setStyle]);
 
   useEffect(() => {
     if (isFirstStyleBroadcastRef.current) {
@@ -88,24 +90,51 @@ const ProjectorPanel = ({ display, separatedVerse, showHandlerRef }) => {
   const showMutation = useMutation({
     mutationFn: async (target) => {
       const verses = {};
+      const lastVerse = target.till ?? target.verse;
+      const canonicalReferences = Array.from(
+        { length: Math.max(lastVerse - target.verse + 1, 1) },
+        (_, i) =>
+          toCanonicalReference(target.bookIndex, target.language, target.chapter, target.verse + i),
+      );
       await Promise.all(
         activeLanguages.map(async ({ key, apiCode }) => {
-          const bookIndex = mapBookIndexForLanguage(target.bookIndex, apiCode);
+          const references = canonicalReferences.map(({ chapter, verse }) =>
+            fromCanonicalReference(target.bookIndex, apiCode, chapter, verse),
+          );
+          const chapters = [...new Set(references.map(({ chapter }) => chapter))];
           try {
-            const data = await queryClient.fetchQuery(
-              chapterQueryOptions({
-                bookIndex,
-                chapter: target.chapter,
-                version: versions[key],
-                language: apiCode,
-              }),
+            const loaded = Object.fromEntries(
+              await Promise.all(
+                chapters.map(async (chapter) => {
+                  const data = await queryClient.fetchQuery(
+                    chapterQueryOptions({
+                      bookIndex: target.bookIndex,
+                      chapter,
+                      version: versions[key],
+                      language: apiCode,
+                    }),
+                  );
+                  return [chapter, data.bibleData ?? []];
+                }),
+              ),
             );
+            const first = references[0];
+            const last = references[references.length - 1];
             verses[key] = {
-              book: metaByLanguage[key]?.books?.[bookIndex - 1] ?? '',
-              chapter: target.chapter,
-              verse: target.verse,
-              till: target.till,
-              verses: (data.bibleData ?? []).slice(target.verse - 1, target.till ?? target.verse),
+              book: bookNameForLanguage(metaByLanguage[key]?.books, target.bookIndex, apiCode),
+              chapter: first.chapter,
+              verse: first.verse,
+              till:
+                target.till == null
+                  ? null
+                  : last.chapter === first.chapter
+                    ? last.verse
+                    : `${last.chapter}:${last.verse}`,
+              verses: references
+                .map(({ chapter, verse }) =>
+                  loaded[chapter].find((item) => Number(item.muxli) === verse),
+                )
+                .filter(Boolean),
             };
           } catch (error) {
             console.error(`Failed to fetch ${key} verses`, error);
@@ -141,12 +170,14 @@ const ProjectorPanel = ({ display, separatedVerse, showHandlerRef }) => {
     const target = separatedVerse
       ? {
           bookIndex: separatedVerse.bookIndex,
+          language: separatedVerse.language,
           chapter: Number(separatedVerse.tavi),
           verse: Number(separatedVerse.muxli),
           till: null,
         }
       : {
           bookIndex: display.bookIndex,
+          language: display.language,
           chapter: display.chapter,
           verse: display.verse,
           till: display.till,

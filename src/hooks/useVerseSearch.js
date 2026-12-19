@@ -1,18 +1,19 @@
 import { useCallback, useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { bookIndexFromWigni, fetchBible, getSearchTotal, SEARCH_PAGE_SIZE } from '../api/bibleApi';
-import { canonicalBookIndex } from '../lib/constants';
+import { bookNameForLanguage, canonicalBookIndex } from '../lib/constants';
 
 const WHOLE_BIBLE_INDEX = 1;
 const NO_SEARCH = { text: '', version: '', page: 0 };
 
 const normalizeSearchVerse = (verse, books, language) => {
-  const listIndex = bookIndexFromWigni(verse.wigni);
+  const bookIndex = canonicalBookIndex(bookIndexFromWigni(verse.wigni), language);
   return {
     ...verse,
     searched: true,
-    book: books[listIndex - 1],
-    bookIndex: canonicalBookIndex(listIndex, language),
+    language,
+    book: bookNameForLanguage(books, bookIndex, language),
+    bookIndex,
   };
 };
 

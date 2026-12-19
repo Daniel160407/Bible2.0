@@ -7,9 +7,8 @@ import {
   EMPTY_DISPLAY,
   FIRST_BOOK_INDEX,
   PREVIEW_LANGUAGES,
+  bookListForLanguage,
   bookNameForLanguage,
-  canonicalBookIndex,
-  mapBookIndexForLanguage,
 } from '../../lib/constants';
 import Combobox from '../../components/ui/Combobox';
 import Input from '../../components/ui/Input';
@@ -44,9 +43,11 @@ const SearchPanel = ({ onDisplayChange, separatedVerse, onShow }) => {
 
   const { data: meta, isFetching: metaLoading } = useBibleMeta(language);
   const books = useMemo(() => meta?.books ?? [], [meta]);
+  const bookList = useMemo(() => bookListForLanguage(books, language), [books, language]);
+  const bookNames = useMemo(() => bookList.map((book) => book.name), [bookList]);
 
   const { data: chapterData, isFetching: chapterLoading } = useChapter({
-    bookIndex: mapBookIndexForLanguage(bookIndex, language),
+    bookIndex,
     chapter,
     version,
     language,
@@ -75,17 +76,20 @@ const SearchPanel = ({ onDisplayChange, separatedVerse, onShow }) => {
     () => (meta?.versions ?? []).map((item) => ({ value: item, label: item })),
     [meta],
   );
-  const bookOptions = useMemo(() => books.map((book) => ({ value: book, label: book })), [books]);
+  const bookOptions = useMemo(
+    () => bookNames.map((book) => ({ value: book, label: book })),
+    [bookNames],
+  );
   const bookHints = useMemo(() => {
     const query = searchText.trim().toLowerCase();
-    if (query === '' || books.length === 0) return [];
-    if (books.some((book) => book.toLowerCase() === query)) return [];
-    const starts = books.filter((book) => book.toLowerCase().startsWith(query));
-    const contains = books.filter(
+    if (query === '' || bookNames.length === 0) return [];
+    if (bookNames.some((book) => book.toLowerCase() === query)) return [];
+    const starts = bookNames.filter((book) => book.toLowerCase().startsWith(query));
+    const contains = bookNames.filter(
       (book) => !book.toLowerCase().startsWith(query) && book.toLowerCase().includes(query),
     );
     return [...starts, ...contains].slice(0, BOOK_HINT_LIMIT);
-  }, [books, searchText]);
+  }, [bookNames, searchText]);
 
   const chapterOptions = useMemo(() => numberOptions(chapterCount), [chapterCount]);
   const verseOptions = useMemo(() => numberOptions(verseCount), [verseCount]);
@@ -115,6 +119,7 @@ const SearchPanel = ({ onDisplayChange, separatedVerse, onShow }) => {
     onDisplayChange({
       book: bookNameForLanguage(books, bookIndex, language),
       bookIndex,
+      language,
       chapter,
       verse: verseFrom,
       till: verseTill,
@@ -151,8 +156,8 @@ const SearchPanel = ({ onDisplayChange, separatedVerse, onShow }) => {
   };
 
   const handleBookChange = (bookName) => {
-    const listIndex = books.indexOf(bookName) + 1;
-    selectPassage({ book: canonicalBookIndex(listIndex, language) });
+    const book = bookList.find((entry) => entry.name === bookName);
+    if (book) selectPassage({ book: book.bookIndex });
   };
 
   const stepVerse = (delta) => {
@@ -205,10 +210,10 @@ const SearchPanel = ({ onDisplayChange, separatedVerse, onShow }) => {
     setBookHintOpen(false);
 
     const reference = parseReference(searchText);
-    const book = reference && findBook(books, reference.bookQuery);
+    const book = reference && findBook(bookList, reference.bookQuery);
     if (book) {
       selectPassage({
-        book: canonicalBookIndex(book.bookIndex, language),
+        book: book.bookIndex,
         chapter: reference.chapter,
         verse: reference.verse ?? 1,
         till: reference.till,

@@ -1,6 +1,7 @@
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
-import { fetchBible, getChapterCount, getVerseCount } from '../api/bibleApi';
-import { FIRST_BOOK_INDEX, PROJECTOR_LANGUAGES } from '../lib/constants';
+import { fetchBible, getVerseCount } from '../api/bibleApi';
+import { FIRST_BOOK_INDEX, PROJECTOR_LANGUAGES, mapBookIndexForLanguage } from '../lib/constants';
+import { chapterCountForBook } from '../lib/versification';
 
 const metaQueryOptions = (language) => ({
   queryKey: ['bible-meta', language],
@@ -12,12 +13,15 @@ const metaQueryOptions = (language) => ({
   staleTime: Infinity,
 });
 
-export const chapterQueryOptions = ({ bookIndex, chapter, version, language }) => ({
-  queryKey: ['chapter', language, version, bookIndex, chapter],
-  queryFn: () => fetchBible({ book: bookIndex, chapter, version, language }),
-  staleTime: Infinity,
-  gcTime: Infinity,
-});
+export const chapterQueryOptions = ({ bookIndex, chapter, version, language }) => {
+  const languageBookIndex = mapBookIndexForLanguage(bookIndex, language);
+  return {
+    queryKey: ['chapter', language, version, languageBookIndex, chapter],
+    queryFn: () => fetchBible({ book: languageBookIndex, chapter, version, language }),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  };
+};
 
 export const useBibleMeta = (language) => useQuery(metaQueryOptions(language));
 
@@ -36,7 +40,7 @@ export const useChapter = ({ bookIndex, chapter, version, language }) =>
     select: (data) => ({
       verses: data.bibleData ?? [],
       books: data.bibleNames ?? [],
-      chapterCount: getChapterCount(data),
+      chapterCount: chapterCountForBook(bookIndex),
       verseCount: getVerseCount(data),
     }),
     enabled: Boolean(bookIndex && chapter && language),

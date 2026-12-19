@@ -16,6 +16,11 @@ const TEXT_ALIGNMENTS = [
   { value: 'right', label: 'Right' },
 ];
 
+const TEXT_FIT_MODES = [
+  { value: 'fit', label: 'Fit to screen' },
+  { value: 'hold', label: 'Hold size' },
+];
+
 const rowClass = 'my-2 flex w-full items-center gap-4 max-md:flex-wrap max-md:gap-2';
 const labelClass = 'w-[120px] shrink-0 text-base text-[#e0e0e0] max-md:w-full max-sm:text-sm';
 
@@ -139,6 +144,38 @@ const ProjectorControls = ({
         </div>
 
         <div className={rowClass}>
+          <label className={labelClass} htmlFor="text-fit">
+            Fit Text:
+          </label>
+          <Input
+            id="text-fit"
+            type="select"
+            variant="control"
+            value={style.autoFit === false ? 'hold' : 'fit'}
+            options={TEXT_FIT_MODES}
+            onChange={(mode) => onStyleChange({ autoFit: mode === 'fit' })}
+          />
+        </div>
+
+        {style.autoFit === false ? (
+          <div className={rowClass}>
+            <label className={labelClass} htmlFor="hold-size">
+              Hold Size:
+            </label>
+            <Input
+              id="hold-size"
+              type="number"
+              min="1"
+              max="30"
+              step="0.5"
+              value={style.fontSize}
+              onChange={(fontSize) => onStyleChange({ fontSize })}
+              className="w-24"
+            />
+          </div>
+        ) : null}
+
+        <div className={rowClass}>
           <label className={labelClass} htmlFor="text-stroke">
             Text Stroke:
           </label>
@@ -152,21 +189,23 @@ const ProjectorControls = ({
           />
         </div>
 
-        <div className={rowClass}>
-          <label className={labelClass} htmlFor="stroke-width">
-            Stroke Width:
-          </label>
-          <Input
-            id="stroke-width"
-            type="range"
-            min="0.1"
-            max="2"
-            step="0.1"
-            value={style.strokeWidth}
-            onChange={(strokeWidth) => onStyleChange({ strokeWidth })}
-          />
-          <span className="text-white">{style.strokeWidth}</span>
-        </div>
+        {style.strokeColor ? (
+          <div className={rowClass}>
+            <label className={labelClass} htmlFor="stroke-width">
+              Stroke Width:
+            </label>
+            <Input
+              id="stroke-width"
+              type="range"
+              min="0.1"
+              max="2"
+              step="0.1"
+              value={style.strokeWidth}
+              onChange={(strokeWidth) => onStyleChange({ strokeWidth })}
+            />
+            <span className="text-white">{style.strokeWidth}</span>
+          </div>
+        ) : null}
       </Accordion>
 
       <Accordion title="Present View windows" badge={presentViewWindows.length} defaultOpen>

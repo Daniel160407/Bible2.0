@@ -42,14 +42,41 @@ const CANONICAL_BOOK_INDEXES = Object.fromEntries(
   Object.entries(ENGLISH_BOOK_INDEXES).map(([geo, eng]) => [eng, Number(geo)]),
 );
 
+export const LAST_BOOK_INDEX = 69;
+
+const ENGLISH_DATA_ORDER_LANGUAGES = new Set(['eng', 'fr', 'tr', 'es', 'gr']);
+const ENGLISH_NAME_ORDER_LANGUAGES = new Set(['eng', 'fr', 'tr', 'es', 'gr', 'ua']);
+const NAME_LIST_OFFSETS = { gr: 1 };
+
+const toEnglishOrder = (bookIndex) => ENGLISH_BOOK_INDEXES[bookIndex] ?? bookIndex;
+const fromEnglishOrder = (listIndex) => CANONICAL_BOOK_INDEXES[listIndex] ?? listIndex;
+
 export const mapBookIndexForLanguage = (bookIndex, apiCode) =>
-  apiCode === 'eng' ? (ENGLISH_BOOK_INDEXES[bookIndex] ?? bookIndex) : bookIndex;
+  ENGLISH_DATA_ORDER_LANGUAGES.has(apiCode) ? toEnglishOrder(bookIndex) : bookIndex;
 
 export const canonicalBookIndex = (listIndex, apiCode) =>
-  apiCode === 'eng' ? (CANONICAL_BOOK_INDEXES[listIndex] ?? listIndex) : listIndex;
+  ENGLISH_DATA_ORDER_LANGUAGES.has(apiCode) ? fromEnglishOrder(listIndex) : listIndex;
+
+const nameListPosition = (bookIndex, apiCode) =>
+  ENGLISH_NAME_ORDER_LANGUAGES.has(apiCode) ? toEnglishOrder(bookIndex) : bookIndex;
+
+const bookAtNamePosition = (position, apiCode) =>
+  ENGLISH_NAME_ORDER_LANGUAGES.has(apiCode) ? fromEnglishOrder(position) : position;
 
 export const bookNameForLanguage = (books, bookIndex, apiCode) =>
-  books?.[mapBookIndexForLanguage(bookIndex, apiCode) - 1] ?? '';
+  books?.[nameListPosition(bookIndex, apiCode) + (NAME_LIST_OFFSETS[apiCode] ?? 0) - 1] ?? '';
+
+export const bookListForLanguage = (books, apiCode) => {
+  if (!books?.length) return [];
+  const offset = NAME_LIST_OFFSETS[apiCode] ?? 0;
+  return Array.from({ length: LAST_BOOK_INDEX - FIRST_BOOK_INDEX + 1 }, (_, i) => {
+    const position = FIRST_BOOK_INDEX + i;
+    return {
+      bookIndex: bookAtNamePosition(position, apiCode),
+      name: books[position + offset - 1] ?? '',
+    };
+  }).filter((book) => book.name);
+};
 
 export const PROJECTOR_FONTS = ['Banner', 'Valera', 'Mouldy', 'Oswald'];
 
@@ -74,6 +101,7 @@ export const DEFAULT_BACKGROUND = '/backgrounds/16.jpeg';
 export const EMPTY_DISPLAY = {
   book: null,
   bookIndex: null,
+  language: null,
   chapter: null,
   verse: null,
   till: null,
@@ -86,5 +114,7 @@ export const DEFAULT_PROJECTOR_STYLE = {
   textAlign: 'left',
   strokeColor: '',
   strokeWidth: 0,
+  autoFit: true,
+  fontSize: 6,
   background: DEFAULT_BACKGROUND,
 };

@@ -8,16 +8,28 @@ tags: [data, quirks, indexing]
 > previews select the wrong book. Defined in `src/lib/constants.js`.
 
 ## The problem
-The [[holybible.ge API]] returns book names ordered by the **Georgian canon** for
-`geo`/`russian`, but **standard English order** for `eng`. The two lists agree for
-books 1–47, then diverge for the epistles (indexes **48–68**): in the Georgian
-canon James…Jude come *before* Romans; in English they come after.
+The app uses a **canonical (Georgian-order) book index** internally. The
+[[holybible.ge API]] orders books differently per language, along two
+independent axes (verified against the live API, 2026-12-19):
 
-The app uses a **canonical (Georgian-order) book index** internally and remaps
-only when talking to the English list.
+| language | `w` param & `wigni` | `bibleNames` list | Psalms |
+|---|---|---|---|
+| geo, russian | Georgian | Georgian | Septuagint |
+| ua | Georgian | **English** | Septuagint |
+| eng, fr, tr, es | English | English | Masoretic |
+| gr | English | English, shifted +1 (junk `"d"` at index 4, 70 entries) | Masoretic |
+
+The orders agree for books 4–47 and diverge for the epistles (48–68): in the
+Georgian canon James…Jude come *before* Romans.
+
+`tavi[0].cc` and `muxli[0].cc` are **always computed from the Georgian book at
+that `w`**, whatever the language — English Romans (`w=48`) reports James's 5
+chapters. `tavi` is also wrong for Leviticus (says 40). So chapter counts come
+from the static `CHAPTER_COUNTS` table in `src/lib/versification.js`, and verse
+counts from `bibleData.length`.
 
 ## The mapping (`ENGLISH_BOOK_INDEXES`)
-Maps canonical (Georgian-order) index → index in the **English** list:
+Maps canonical (Georgian-order) index → English-order index:
 
 ```
 48→62 49→63 50→64 51→65 52→66 53→67 54→68   (James..Jude move later)
@@ -25,18 +37,22 @@ Maps canonical (Georgian-order) index → index in the **English** list:
 62→55 63→56 64→57 65→58 66→59 67→60 68→61
 ```
 
-`CANONICAL_BOOK_INDEXES` is the inverse (built by flipping the map).
-
-> ⚠️ **It is NOT an involution.** Pre-refactor code applied it in the *wrong
-> direction* for English preview selections — the classic bug here. Always use the
-> named helpers, never invert by hand.
+`CANONICAL_BOOK_INDEXES` is the inverse. It is **not** an involution.
 
 ## Helpers (use these, don't hand-roll)
 | Helper | Direction |
 |---|---|
-| `mapBookIndexForLanguage(idx, apiCode)` | canonical → language-list index (only remaps for `eng`) |
-| `canonicalBookIndex(listIndex, apiCode)` | language-list → canonical (only remaps for `eng`) |
-| `bookNameForLanguage(books, idx, apiCode)` | canonical index → display name in that language's list |
+| `mapBookIndexForLanguage(idx, apiCode)` | canonical → `w` for that language (`chapterQueryOptions` applies it; pass canonical ids there) |
+| `canonicalBookIndex(w, apiCode)` | `w`/`wigni` → canonical |
+| `bookNameForLanguage(books, idx, apiCode)` | canonical → display name |
+| `bookListForLanguage(books, apiCode)` | the 66 books as `{ bookIndex, name }` in the language's list order |
+
+## Psalms (`src/lib/psalms.js`)
+Canonical numbering is Septuagint. `toCanonicalReference` / `fromCanonicalReference`
+convert per verse (LXX 9 = Heb 9+10, LXX 10–112 = Heb +1, LXX 113 = Heb 114+115,
+LXX 114+115 = Heb 116, LXX 116–145 = Heb +1, LXX 146+147 = Heb 147). The
+[[Projector Panel]] uses them, so Georgian Ps 22 shows as English Ps 23. `display`
+and search hits carry their source `language` for this.
 
 Also recall `FIRST_BOOK_INDEX = 4` (headers occupy 0–2; `w` = list index + 1) and
 search results use `wigni` → `parseInt(wigni)+3` — see [[holybible.ge API]].

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Cookies from 'js-cookie';
 import { useBibleMeta, useChapter } from '../hooks/useBibleQueries';
 import { useVerseSearch } from '../hooks/useVerseSearch';
@@ -6,9 +6,8 @@ import { parseReference, findBook } from '../lib/parseReference';
 import {
   FIRST_BOOK_INDEX,
   PREVIEW_LANGUAGES,
+  bookListForLanguage,
   bookNameForLanguage,
-  canonicalBookIndex,
-  mapBookIndexForLanguage,
 } from '../lib/constants';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
@@ -37,13 +36,14 @@ const BiblePage = () => {
   const versions = meta?.versions ?? [];
 
   const { data: chapterData, isFetching: chapterLoading } = useChapter({
-    bookIndex: mapBookIndexForLanguage(bookIndex, language),
+    bookIndex,
     chapter,
     version,
     language,
   });
 
   const books = meta?.books?.length ? meta.books : (chapterData?.books ?? []);
+  const bookList = useMemo(() => bookListForLanguage(books, language), [books, language]);
 
   const {
     run: runSearch,
@@ -99,18 +99,18 @@ const BiblePage = () => {
   };
 
   const handleBookChange = (next) => {
-    const listIndex = books.indexOf(next) + 1;
-    selectPassage({ book: canonicalBookIndex(listIndex, language) });
+    const book = bookList.find((entry) => entry.name === next);
+    if (book) selectPassage({ book: book.bookIndex });
   };
 
   const handleSearchKeyDown = (e) => {
     if (e.key !== 'Enter' || searchText.trim() === '') return;
 
     const reference = parseReference(searchText);
-    const book = reference && findBook(books, reference.bookQuery);
+    const book = reference && findBook(bookList, reference.bookQuery);
     if (book) {
       selectPassage({
-        book: canonicalBookIndex(book.bookIndex, language),
+        book: book.bookIndex,
         chapter: reference.chapter,
         verse: reference.verse,
       });
@@ -164,7 +164,7 @@ const BiblePage = () => {
           variant="page"
           className="w-[200px]"
           value={bookName}
-          options={books.slice(FIRST_BOOK_INDEX - 1)}
+          options={bookList.map((book) => book.name)}
           onChange={handleBookChange}
         />
         <Input
